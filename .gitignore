@@ -1,0 +1,16 @@
+# Vivado rebuilds these on every computer: never push them
+*.cache/
+*.hw/
+*.ip_user_files/
+*.sim/
+*.runs/
+*.gen/
+.Xil/
+*.jou
+*.log
+*.str
+# leftovers that are not part of the design
+language.srcs/sources_1/imports/
+language.srcs/sources_1/new/q_mul_tb.v
+# testbenches stay on your own computer
+*_tb.sv

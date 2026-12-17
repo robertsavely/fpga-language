@@ -30,10 +30,13 @@ module gate_unit(
         IDLE,
         LOAD_READ,   // addresses for read k go out this decides with variables we are reading
         LOAD_SAVE,   // data for read k has arrived now we save it
+        PREP1,
+        PREP2,
         NL_SEND,     // nonlin input n goes in
         NL_WAIT,     // nonlin is working
         NL_SAVE,     // nonlin output n is ready time to save it
         MIX,         // r_cos, r_sin, one_minus_r we multiply and mix in the r
+        PROD,
         UPDATE,      // re', im' the new values!
         WRITE        // 4 writes for the values we are savings and the values we will use
     } state_t;
@@ -53,6 +56,10 @@ module gate_unit(
     logic signed [31:0] r, t, cs, sn, q;
     logic signed [31:0] r_cos, r_sin, one_minus_r;                 // these are the values that mix in and multiply by r
     logic signed [31:0] new_re, new_im;                            // saved in UPDATE the new values of r that get passed through and saved
+
+    logic signed [31:0] gate_u_h, tgain_v_h, ru1_u_h, ru2_v_h;
+    logic signed [31:0] arg_r, arg_q;
+    logic signed [31:0] rc_re_h, rs_im_h, rs_re_h, rc_im_h, omr_dre_h, omr_dim_h;
 
     // signlas that allow us to get the paramsfrom  ROM same way as in layernorm.sv
     logic [11:0] p_addr;
@@ -128,11 +135,11 @@ module gate_unit(
 
         // nonlin input for call n
         case (n)
-            3'd0: begin nl_op = NL_SIG;  nl_x = gate_u + decay;          end   // r = sig(gate_u + decay)
-            3'd1: begin nl_op = NL_TANH; nl_x = tgain_v;                 end   // t
+            3'd0: begin nl_op = NL_SIG;  nl_x = arg_r;                   end   // r = sig(gate_u + decay)
+            3'd1: begin nl_op = NL_TANH; nl_x = tgain_v_h;               end   // t
             3'd2: begin nl_op = NL_COS;  nl_x = theta + (t >>> 1);       end   // cos(ph)
             3'd3: begin nl_op = NL_SIN;  nl_x = theta + (t >>> 1);       end   // sin(ph)
-            default: begin nl_op = NL_2SIG; nl_x = ru1_u + ru2_v + rc;   end   // q
+            default: begin nl_op = NL_2SIG; nl_x = arg_q;                end   // q
         endcase
     end
 
@@ -172,8 +179,7 @@ module gate_unit(
                         default:                         rc    <= $signed(p_data);
                     endcase
                     if (k == 3'd6) begin
-                        n     <= 3'd0;
-                        state <= NL_SEND;
+                        state <= PREP1;
                     end
                     else begin
                         k     <= k + 1'b1;
@@ -182,6 +188,21 @@ module gate_unit(
                 end
 
                 // NONLIN: does the 5 nonlinear transformations we need to complete in series
+                PREP1: begin
+                    gate_u_h  <= gate_u;
+                    tgain_v_h <= tgain_v;
+                    ru1_u_h   <= ru1_u;
+                    ru2_v_h   <= ru2_v;
+                    state     <= PREP2;
+                end
+
+                PREP2: begin
+                    arg_r <= gate_u_h + decay;
+                    arg_q <= ru1_u_h + ru2_v_h + rc;
+                    n     <= 3'd0;
+                    state <= NL_SEND;
+                end
+
                 NL_SEND: state <= NL_WAIT;     // clock edge 1 -> nonlin's ROM takes the address
                 NL_WAIT: state <= NL_SAVE;     // clock edge 2 -> nonlin registers y
                 
@@ -205,13 +226,23 @@ module gate_unit(
                     r_cos       <= r_cs; // r*cs has already been done since cs has been set multiple cycles ago and that operation in combinational
                     r_sin       <= r_sn; // same thing for r*sc, r_sn is basically an intermediate value
                     one_minus_r <= 32'sd65536 - r;       // 1.0 - r
-                    state       <= UPDATE;
+                    state       <= PROD;
+                end
+
+                PROD: begin
+                    rc_re_h   <= rc_re;
+                    rs_im_h   <= rs_im;
+                    rs_re_h   <= rs_re;
+                    rc_im_h   <= rc_im;
+                    omr_dre_h <= omr_dre;
+                    omr_dim_h <= omr_dim;
+                    state     <= UPDATE;
                 end
                 
                 // Compute the new values
                 UPDATE: begin
-                    new_re <= rc_re - rs_im + omr_dre; // this turns into simple addition since all the multiplications are factored in
-                    new_im <= rs_re + rc_im + omr_dim;
+                    new_re <= rc_re_h - rs_im_h + omr_dre_h; // this turns into simple addition since all the multiplications are factored in
+                    new_im <= rs_re_h + rc_im_h + omr_dim_h;
                     w      <= 2'd0;
                     state  <= WRITE;
                 end

@@ -6,7 +6,6 @@
 //   read : rdata is valid ONE clock after raddr is applied
 //   write: when we = 1, mem[waddr] <= wdata at the clock edge
 // All words start at zero (the recurrent memories must start at zero).
-// Testbenches read and preload the array directly as <instance>.mem[address].
 
 module vram #(
     parameter int DEPTH = 3840,

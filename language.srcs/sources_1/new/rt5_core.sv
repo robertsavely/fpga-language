@@ -155,11 +155,7 @@ module rt5_core (
         .vram_rdata  (vram_rdata),
         .vram_waddr  (ln_waddr),
         .vram_wdata  (ln_wdata),
-        .vram_we     (ln_we),
-        .dbg_mean    (),        // debug outputs, only used by layernorm_tb
-        .dbg_var     (),
-        .dbg_std     (),
-        .dbg_inv_std ()
+        .vram_we     (ln_we)
     );
 
     gate_unit GU (

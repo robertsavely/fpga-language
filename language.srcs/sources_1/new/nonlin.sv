@@ -20,7 +20,6 @@
 //   x, op  ---->  [ROM registers data]  ---->  [we register y]  ----> y
 //                 [we register op_d   ]
 //
-// Acceptance test: tb/nonlin_tb.sv  ->  "PASS: nonlin (2553 checks)"
 //////////////////////////////////////////////////////////////////////////////////
 
 module nonlin(

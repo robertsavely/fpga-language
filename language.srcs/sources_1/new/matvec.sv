@@ -24,12 +24,14 @@ module matvec (
     output logic               vram_we
 );
 
-    typedef enum logic [2:0] {IDLE, READ, MUL, LAST, SCALE, WRITE} state_t;  // FSM - 6 states represented with 3 bits
+    typedef enum logic [2:0] {IDLE, READ, MUL, LAST, LAST2, SCALE, WRITE} state_t;  // FSM - 6 states represented with 3 bits
     state_t state;
 
     logic [10:0]        i, j;        // row and column counters
     logic [18:0]        w_ptr;       // weight address: counts up by one per MAC
     logic signed [35:0] product;     // 4-bit weight * 32-bit value
+    logic signed [3:0]  w_hold;
+    logic signed [31:0] x_hold;
     logic signed [47:0] acc;
     logic signed [79:0] scaled;      // 48-bit acc * 32-bit scale
 
@@ -55,6 +57,8 @@ module matvec (
             product <= '0;
             acc     <= '0;
             scaled  <= '0;
+            w_hold  <= '0;
+            x_hold  <= '0;
         end
         else begin
             case (state)
@@ -65,17 +69,21 @@ module matvec (
                         w_ptr   <= w_base;
                         product <= '0;
                         acc     <= '0;
+                        w_hold  <= '0;
+                        x_hold  <= '0;
                         state   <= READ;
                     end
                 end
 
                 READ: begin
-                    acc   <= acc + product;      // product is 0 for the first column
-                    state <= MUL;
+                    acc     <= acc + product;    // product is 0 for the first column
+                    product <= w_hold * x_hold;
+                    state   <= MUL;
                 end
 
                 MUL: begin
-                    product <= w_data * vram_rdata;
+                    w_hold  <= w_data;
+                    x_hold  <= vram_rdata;
                     w_ptr   <= w_ptr + 19'd1;
                     if (last_col)
                         state <= LAST;
@@ -86,6 +94,12 @@ module matvec (
                 end
 
                 LAST: begin
+                    acc     <= acc + product;
+                    product <= w_hold * x_hold;
+                    state   <= LAST2;
+                end
+
+                LAST2: begin
                     acc   <= acc + product;
                     state <= SCALE;
                 end
@@ -99,6 +113,8 @@ module matvec (
                     j       <= '0;
                     product <= '0;
                     acc     <= '0;
+                    w_hold  <= '0;
+                    x_hold  <= '0;
                     if (last_row)
                         state <= IDLE;
                     else begin

@@ -43,12 +43,12 @@ localparam int P_NORMF_W_BASE = 3328;   // 256 entries
 localparam int P_NORMF_B_BASE = 3584;   // 256 entries
 
 // per-matrix scales (Q16.16)
-localparam logic signed [31:0] E_SCALE = 32'sd14699;
-localparam logic signed [31:0] V_SCALE = 32'sd7344;
-localparam logic signed [31:0] A_SCALE = 32'sd7095;
-localparam logic signed [31:0] D_SCALE = 32'sd8693;
-localparam logic signed [31:0] R_SCALE = 32'sd8444;
-localparam logic signed [31:0] L_SCALE = 32'sd14702;
+localparam logic signed [31:0] E_SCALE = 32'sd58350;
+localparam logic signed [31:0] V_SCALE = 32'sd11475;
+localparam logic signed [31:0] A_SCALE = 32'sd11405;
+localparam logic signed [31:0] D_SCALE = 32'sd15606;
+localparam logic signed [31:0] R_SCALE = 32'sd14440;
+localparam logic signed [31:0] L_SCALE = 32'sd28773;
 localparam logic signed [31:0] CODE_MULT = 32'sd9362;   // 1/7 in Q16.16
 localparam logic [32:0] RECIP_N = 33'd16777216;   // round(2^32 / N)
 

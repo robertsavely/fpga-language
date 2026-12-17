@@ -1,16 +1,43 @@
-# Vivado rebuilds these on every computer: never push them
-*.cache/
-*.hw/
-*.ip_user_files/
-*.sim/
-*.runs/
-*.gen/
-.Xil/
-*.jou
-*.log
-*.str
-# leftovers that are not part of the design
-language.srcs/sources_1/imports/
-language.srcs/sources_1/new/q_mul_tb.v
-# testbenches stay on your own computer
-*_tb.sv
+# Publish the files needed to rebuild, program, or use the FPGA.
+# Add new Vivado design sources here when the project starts using them.
+/*
+!/.gitignore
+!/README.md
+!/language.xpr
+!/interface/
+/interface/*
+!/interface/index.html
+!/language.srcs/
+/language.srcs/*
+!/language.srcs/sources_1/
+/language.srcs/sources_1/*
+!/language.srcs/sources_1/new/
+/language.srcs/sources_1/new/*
+!/language.srcs/sources_1/new/cos.mem
+!/language.srcs/sources_1/new/gate_unit.sv
+!/language.srcs/sources_1/new/gumbel.mem
+!/language.srcs/sources_1/new/isqrt.sv
+!/language.srcs/sources_1/new/layernorm.sv
+!/language.srcs/sources_1/new/matvec.sv
+!/language.srcs/sources_1/new/nexys.xdc
+!/language.srcs/sources_1/new/nonlin.sv
+!/language.srcs/sources_1/new/params.mem
+!/language.srcs/sources_1/new/q_mul.sv
+!/language.srcs/sources_1/new/rom.sv
+!/language.srcs/sources_1/new/rt5_constants.svh
+!/language.srcs/sources_1/new/rt5_core.sv
+!/language.srcs/sources_1/new/rt5_top.sv
+!/language.srcs/sources_1/new/sampler.sv
+!/language.srcs/sources_1/new/sequencer.sv
+!/language.srcs/sources_1/new/tanh.mem
+!/language.srcs/sources_1/new/uart_rx.sv
+!/language.srcs/sources_1/new/uart_tx.sv
+!/language.srcs/sources_1/new/udiv.sv
+!/language.srcs/sources_1/new/vec_alu.sv
+!/language.srcs/sources_1/new/vram.sv
+!/language.srcs/sources_1/new/weights.mem
+
+# Bitstream selected after a build in the main project.
+!/release/
+/release/*
+!/release/rt5_top.bit

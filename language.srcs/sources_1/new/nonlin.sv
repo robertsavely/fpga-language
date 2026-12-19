@@ -1,65 +1,37 @@
 `timescale 1ns / 1ps
 //////////////////////////////////////////////////////////////////////////////////
 // Module Name: nonlin
-// Description: Table-lookup nonlinearities for the RT5 language model.
-//
-//   op       y = f(x)                      how
-//   NL_TANH  tanh(x)                       tanh table
-//   NL_SIG   sigmoid(x)                    (1 + tanh(x/2)) / 2   (same tanh table)
-//   NL_2SIG  2*sigmoid(x)                  1 + tanh(x/2)         (same tanh table)
-//   NL_COS   cos(x), x = angle in turns    cos table
-//   NL_SIN   sin(x), x = angle in turns    cos table, a quarter turn earlier
-//
-// All numbers are Q16.16: a 32-bit signed integer that equals (real value * 65536).
-//   1.0 = 32'h0001_0000,  0.5 = 32'h0000_8000,  -1.0 = 32'hFFFF_0000
-//
-// Timing (the contract): fully pipelined. A new (op, x) may be applied every clock,
-// and y holds the answer for the (op, x) applied exactly 2 clocks earlier.
-//
-//      clock edge:     1                     2
-//   x, op  ---->  [ROM registers data]  ---->  [we register y]  ----> y
-//                 [we register op_d   ]
-//
+// Description: Table lookup for the 5 nonlinear functions the model needs, all in Q16.16.
+//              tanh and the two sigmoids share the tanh table, cos and sin share the cos table.
+//              A new op and x can go in every clock and the answer comes out 2 clocks later.
 //////////////////////////////////////////////////////////////////////////////////
 
 module nonlin(
     input  logic               clk,
-    input  logic [2:0]         op,   // which function to use:
-                                     // 0 -> NL_TANH, 1 -> NL_SIG, 2 -> NL_2SIG, 3 -> NL_COS, 4 -> NL_SIN
-    input  logic signed [31:0] x,    // input value in Q16.16 (for COS/SIN: an angle in turns)
+    input  logic [2:0]         op,   // which function: 0 = tanh, 1 = sigmoid, 2 = 2*sigmoid, 3 = cos, 4 = sin
+    input  logic signed [31:0] x,    // input in Q16.16 (for cos and sin it is an angle in turns)
 
-    output logic signed [31:0] y     // f(op, x) for the op and x applied 2 clocks ago
+    output logic signed [31:0] y     // the answer for the op and x from 2 clocks ago
     );
 
-    // `include pastes the contents of another file right here, as if we had typed it.
-    // rt5_constants.svh only holds localparams (like the ones in user_motion.sv),
-    // so after this line we can use names like NL_TANH, NL_SIN and TANH_SHIFT.
-    `include "rt5_constants.svh"
+    `include "rt5_constants.svh"     // the shared localparams like NL_TANH and TANH_SHIFT
 
-    // ------------------------------------------------------------------------
-    // Signals
-    // ------------------------------------------------------------------------
-    // Stage 0 (combinational): work out which table entry we need.
-    logic signed [31:0] t_in;        // the input to the tanh table: x, or x/2 for the sigmoids
-    logic signed [31:0] t_idx_wide;  // tanh table index before clamping (can be < 0 or > 4095)
-    logic        [11:0] tanh_addr;   // tanh table index after clamping: 0..4095
-    logic        [11:0] cos_addr;    // cos table index: 0..4095 (wraps around by itself)
+    // values used to find the table index
+    logic signed [31:0] t_in;        // what goes into the tanh table: x, or x/2 for the sigmoids
+    logic signed [31:0] t_idx_wide;  // tanh index before clamping (can be < 0 or > 4095)
+    logic        [11:0] tanh_addr;   // tanh index after clamping: 0 - 4095
+    logic        [11:0] cos_addr;    // cos index: 0 - 4095 (wraps around by itself)
 
-    // Stage 1: the table outputs, plus op delayed by one clock so it lines up with them.
-    logic        [31:0] tanh_data;   // tanh.mem[tanh_addr], one clock after the address
-    logic        [31:0] cos_data;    // cos.mem[cos_addr],   one clock after the address
-    logic        [2:0]  op_d;        // the op that belongs to tanh_data / cos_data
+    // the table outputs, these come one clock after the address
+    logic        [31:0] tanh_data;   // tanh.mem[tanh_addr]
+    logic        [31:0] cos_data;    // cos.mem[cos_addr]
+    logic        [2:0]  op_d;        // op delayed one clock so it lines up with the table outputs
 
-    // ------------------------------------------------------------------------
-    // Stage 0: table addresses (combinational)
-    // ------------------------------------------------------------------------
+    // Combinational: the table addresses
     always_comb begin
-        // 1) The tanh table is shared by three functions.
-        //    sigmoid(x)   = (1 + tanh(x/2)) / 2
-        //    2*sigmoid(x) =  1 + tanh(x/2)
-        //    so for the two sigmoids we look up tanh(x/2).
-        //    >>> 1 is an arithmetic shift (keeps the sign), as in user_motion.sv:
-        //    it divides a signed number by 2.
+        // the tanh table is shared by three functions
+        // sigmoid(x) = (1 + tanh(x/2)) / 2 and 2*sigmoid(x) = 1 + tanh(x/2)
+        // so for the two sigmoids we look up tanh(x/2), >>> 1 divides by 2 and keeps the sign
         if (op == NL_TANH)
             t_in = x;
         else

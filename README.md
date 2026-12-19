@@ -6,9 +6,9 @@ We built a small language model that runs entirely in hand-written SystemVerilog
 
 ### Demo
 
-[![Demo: the board writing stories in the web interface](images/fpga-language-demo.gif)](images/fpga-language-demo.mp4)
+[![Demo: the board writing stories in the web interface](images/fpga-language-demo.gif)](https://youtu.be/TpKt-Qx8c6c)
 
-**[▶ Open the full-quality demo video](images/fpga-language-demo.mp4)**
+**[▶ Watch the demo video on YouTube](https://youtu.be/TpKt-Qx8c6c)**
 
 In the video we type a prompt into the web interface and the board writes the rest, at temperatures 0.6, 1.0 and 0.0. The only controls on the board are the switches and the button: **SW1–SW0** set the temperature, **SW2** picks whether it stops after 200 characters or keeps writing until you type, and **BTNC** is reset. Nothing else visible happens on the board itself, since all the output goes to the PC.
 

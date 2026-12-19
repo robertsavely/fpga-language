@@ -412,7 +412,15 @@ Building the state machines took a lot of coordination across all our files, bec
 
 ### Mall
 
-> **TODO (Mall):** what you wrote and what was new to you.
+I wrote matrix-vector multiply (`matvec.sv`), the vector ALU (`vec_alu.sv`), the byte sampler (`sampler.sv`) and the pin file (`nexys.xdc`). None of these came from the labs. I used AI to help write and debug `matvec.sv`, `vec_alu.sv` and `sampler.sv`, and to help write this section. New to me: pipelining a multiply-accumulate around the one-clock delay of the ROM and RAM, Q16.16 fixed-point math with signed 4-bit weights and wide accumulators, sharing one RAM read port, and picking a random byte from a probability distribution in hardware without exp or divide (the Gumbel-max trick with a xorshift random generator).
+
+**How my modules were tested:** before integration, each part passed its testbench in the Vivado simulator with 0 mismatches.
+
+| Testbench | What it checked |
+|---|---|
+| `matvec_tb` | All seven matrix steps of the model (V twice, A, D, R, L, E) with the real weight ROM on known-good vectors for the first 4 characters: 5,440 checked outputs. Run again after the LAST2 timing fix |
+| `vec_alu_tb` | All four operations (EMBED, ADD, MOD, TANH), used the way the sequencer uses them, for 37 characters: 52,096 checked outputs |
+| `sampler_tb` | Temperature 0 must pick the highest score and must not step the random generator; temperature 0.8 must match the expected random picks: 74 checked bytes |
 
 ### Lenny
 
@@ -472,7 +480,7 @@ I wrote the serial link in both directions (`uart_rx.sv`, `uart_tx.sv`), the seq
 | Person | Problem, cause and fix |
 |---|---|
 | Robert | (1) The first full build didn't meet 100 MHz, because some states did a multiply and an add in the same clock. We fixed it by splitting those into extra states that save the product first (for example the hold states in layernorm and gate_unit, and the LAST2 stage in matvec). (2) While writing, the model can repeat itself forever, which made the web page hard to use. We added a way to stop it: typing anything, or the interface's Stop button, makes FEED_WAIT end the turn, and SW2 down caps each reply at 200 characters. |
-| Mall | TODO |
+| Mall | (1) The hardest part of `matvec` was making it work like matrix multiplication by hand: walk across a row, multiply each weight by the matching vector entry and keep a running total in the accumulator, then write it out and move to the next row. Because the ROM and VRAM return data one clock late, each column is split into READ and MUL, and LAST/LAST2 finish the last product before the row is written. (2) ADD and EMBED are more straightforward, but the nonlinear operations TANH and MOD were much harder, since tanh comes from the `nonlin` table two clocks after its input, so the FSM waits in NL_WAIT1 and NL_WAIT2. MOD, a + a·tanh(b), also needs two inputs through a single VRAM read port, so a[j] and b[j] are read one after the other and held while the tanh is computed. (3) For controlled randomness, sampling straight from a softmax would need exp and divide for all 256 scores, so the Gumbel-max trick came out on top: add temp × Gumbel noise to each score and keep the largest, which gives the same result with only a multiply, an add and a compare. The noise is read from a small table picked by a xorshift generator, and the temperature sets how much it matters, from none at 0 to more varied output at higher settings. |
 | Lenny | (1) No shared clock with the PC, so the receiver times everything from the start bit and samples mid-bit. (2) Noise on the line, so a start bit is re-checked at its middle and a frame only counts if its stop bit is 1. (3) Units that take different amounts of time, so the sequencer uses a start/done handshake instead of fixed delays. (4) Five units on one RAM, so a `sel`-controlled multiplexer gives one unit the RAM at a time and write-enable is 0 when nobody owns it. |
 
 ### Limitations and future work
